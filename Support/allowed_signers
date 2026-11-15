@@ -1,0 +1,6 @@
+# The publisher's SSH signing keys, one a line, in the allowed signers format of ssh-keygen(1):
+#   <principal> namespaces="git,file" <key type> <public key>
+# "git" lets a key sign commits, "file" the SHA256SUMS of a release. Installing pins this file, copying it to
+# ~/Library/Application Support/Tidemark/allowed_signers, and updates then install only commits and releases signed
+# by a key it names. No update changes the pinned copy, and one with a commit that changes this file is refused.
+163028380+tbgihu@users.noreply.github.com namespaces="git,file" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPIsY3EqQ9QRhteVDFEUIlm1G+BTcbo0izJFoUYau4et
