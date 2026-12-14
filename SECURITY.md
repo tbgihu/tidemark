@@ -1,8 +1,14 @@
 # Security
 
+## Reporting a vulnerability
+
 Please report a vulnerability privately through
 [GitHub's security advisories](https://github.com/tbgihu/tidemark/security/advisories/new), not in a public issue.
 Include what you found, how to reproduce it, and the commit you tested.
+
+## Supported versions
+
+Only the newest release, and the newest commit on `main`, which Tidemark updates itself to.
 
 ## What Tidemark holds
 
@@ -25,13 +31,11 @@ Include what you found, how to reproduce it, and the commit you tested.
 ### Who can read the Keychain items
 
 Tidemark creates, reads and deletes its items only through Apple's `/usr/bin/security`, so their access list names
-that tool rather than one build of Tidemark. That is what lets every rebuild and update read them without asking: a
-locally signed app has no Apple team, so macOS would otherwise tie the items to Tidemark's exact build. The cost is
-that **any process running as you can read them without a prompt**, by running `security find-generic-password` the
-same way. This is the same trust boundary as command-line tools that keep tokens in the Keychain (`gh`, for one):
-it protects the secrets at rest and from other users, not from software you already run. A build signed with an
-Apple Developer ID would allow a stricter access list naming Tidemark alone; Tidemark is built on your Mac without
-one.
+that tool, not one build of Tidemark. That is what lets every rebuild and update read them without asking, whether
+Tidemark was built from source or installed from a release: macOS would otherwise tie the items to Tidemark's exact
+build. The cost is that **any process running as you can read them without a prompt**, by running `security
+find-generic-password` the same way. This is the same trust boundary as command-line tools that keep tokens in the
+Keychain (`gh`, for one): it protects the secrets at rest and from other users, not from software you already run.
 
 Secrets never appear in a process's arguments: they reach `security` on its standard input. Tidemark never hands a
 locked keychain to the tool (it would ask for your password); it waits until the keychain is unlocked. Each item
@@ -77,7 +81,35 @@ a day to check whom a credential belongs to, each to that provider's own hosts:
 
 It never reads the credentials, cookies or files of the providers' own apps or of any browser.
 
-Besides these, its updates run `git fetch` in the clone it was built from, every 2 hours unless they are set to
-Manually in Settings. Updates build the newest commit of the clone's remote (its upstream branch), from source, on
-this Mac. During an OAuth sign-in it listens on a random port of `127.0.0.1`/`::1` for the redirect, rejects any
-request whose `state` doesn't match, and stops listening once the sign-in ends.
+Besides these, it checks for updates (below). During an OAuth sign-in it listens on a random port of
+`127.0.0.1`/`::1` for the redirect, rejects any request whose `state` doesn't match, and stops listening once the
+sign-in ends.
+
+## Updates
+
+Tidemark updates itself every 2 hours unless updates are set to Manually, and when you click **Check for Updates**,
+and only to what the publisher signed:
+
+- A copy installed from the disk image fetches the newest release's `SHA256SUMS` and its signature from GitHub
+  (`github.com`, and the download host it redirects to). On its first update it pins the signers file inside its
+  bundle to `~/Library/Application Support/Tidemark/allowed_signers`, yours and writable by you alone. From then on
+  it takes a release only when `ssh-keygen` verifies that signature against the pinned copy, for files, the release
+  is newer than itself, and the disk image it downloads matches the signed checksum and holds Tidemark at that
+  version with a valid code signature. It then replaces itself in place.
+- A copy built from source runs `git fetch` in its clone. `make install` pins the clone's `Support/allowed_signers`
+  the same way, and an update builds and installs only when every new commit verifies against the pinned copy with
+  git's own SSH signature support, with no settings from the clone or what it fetched, and none changes the signers
+  file.
+- Anything else is refused before any of it is built or opened, and Settings says **Update not installed: not signed
+  by a trusted key**. No update changes the pinned copy: only removing it and installing again pins another.
+
+Both kinds install to `/Applications/Tidemark.app` and share the pinned copy, which stays when one kind replaces the
+other there. One kind is installed at a time, recorded in the copy's `Info.plist` and in
+`~/Library/Application Support/Tidemark/install-channel`, and only you switch it: `make install` replaces a release
+only with `SWITCH=1`, and a release opened where a build from source is installed asks before it replaces it. Each prepares its updates in a folder of its own, `~/Library/Caches/Tidemark/update-source` or
+`update-release`. Move to Applications, offered when Tidemark runs from the disk image, checks its copy with
+`codesign --verify --strict` before it opens it, and clears the quarantine flag of that copy only.
+
+A release is signed ad hoc, with the hardened runtime, and the same commit builds the same app: at a release's
+commit, with the same Xcode, `RELEASE=1 scripts/build.sh` builds `build/Tidemark.app` with the same `CDHash` that
+`codesign -dvvv` prints for the one in the disk image.
